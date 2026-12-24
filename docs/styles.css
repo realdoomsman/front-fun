@@ -1053,6 +1053,10 @@ p {
     padding-bottom: 70px;
   }
 
+  .hero .sub {
+    max-width: 38ch;
+  }
+
   .hero-till {
     width: 100%;
     max-width: 460px;
