@@ -205,7 +205,11 @@ http
     const hit = cache.get(key);
     if (hit && now - hit.at < CACHE_MS) return send(res, 200, hit.body, origin);
 
-    const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress;
+    // Railway's edge sets X-Real-IP and appends the caller to X-Forwarded-For; client-sent values come first.
+    const ip =
+      req.headers["x-real-ip"] ||
+      (req.headers["x-forwarded-for"] || "").split(",").pop().trim() ||
+      req.socket.remoteAddress;
     if (limited(ip, now)) return send(res, 429, { error: "slow down. one at a time." }, origin);
 
     try {
