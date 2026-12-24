@@ -1,14 +1,13 @@
 {
-  "name": "front.fun",
-  "short_name": "front",
-  "description": "the till rings up what your wallet actually holds.",
+  "name": "$SORAJIRO · he became the tree",
+  "short_name": "sorajiro",
+  "description": "they asked what he put on his tree. he became the tree.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0D1410",
-  "theme_color": "#0D1410",
+  "background_color": "#050918",
+  "theme_color": "#050918",
   "icons": [
     { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }

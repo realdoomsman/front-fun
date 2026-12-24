@@ -1,901 +1,518 @@
 (() => {
   "use strict";
 
-  const CFG = window.FRONT_CONFIG || {};
-  const MINT = (CFG.FRONT_MINT || "").trim();
-  const RAW_HANDLE = (CFG.X_HANDLE || "").replace(/^@/, "").trim();
-  // The placeholder must never link to a real (stranger's) account.
-  const HANDLE = RAW_HANDLE === "FRONT_HANDLE" ? "" : RAW_HANDLE;
-  const API = (CFG.API_URL || "").replace(/\/+$/, "");
-  const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-  const ADDRESS_IN_TEXT = /[1-9A-HJ-NP-Za-km-z]{32,44}/g;
-  const SAMPLE = "GJRs4FwHtemZ5ZE9x3FNvJ8TMwitKTh21yxdRPqn7npE";
-  const POST_TEXT = "the till rang me up. $FRONT front.fun";
-  const MAX_LINES = 12;
-  const ART = (name) => `assets/char/${name}.png`;
+  const cfg = window.SORAJIRO_CONFIG || {};
+  const MINT = String(cfg.SORAJIRO_MINT || "").trim();
+  const HANDLE = String(cfg.X_HANDLE || "").trim().replace(/^@/, "");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs) => {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  };
+  const rand = (a, b) => a + Math.random() * (b - a);
 
-  // Receipt length by bag. Picked by total USD on the receipt.
-  const TIERS = [
-    { min: 0, art: "moth", name: "empty drawer", range: "under $1", say: "drawer's empty. a moth flew out.", dark: false },
-    { min: 1, art: "idle", name: "small order", range: "$1+", say: "small order. still gets a receipt." },
-    { min: 100, art: "bag-1", name: "regular", range: "$100+", say: "for here or to go." },
-    { min: 1e3, art: "bag-2", name: "real order", range: "$1k+", say: "ok. that's an order." },
-    { min: 1e4, art: "bag-3", name: "long receipt", range: "$10k+", say: "long receipt. stand back." },
-    { min: 1e5, art: "bag-4", name: "still printing", range: "$100k+", say: "still printing. go get a coffee." },
-    { min: 1e6, art: "max", name: "won't stop", range: "$1m+", say: "the receipt won't stop printing.", dark: true },
-  ];
-  const HOLDER = { art: "win", say: "holds $FRONT. the till nodded. that's a lot for him." };
+  /* ---------- toast ---------- */
+  const toastEl = $("[data-toast]");
+  let toastTimer = 0;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("is-on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("is-on"), 1800);
+  }
 
-  const $ = (id) => document.getElementById(id);
-  const form = $("ring-form");
-  const input = $("addr");
-  const ringBtn = $("ring-btn");
-  const msg = $("form-msg");
-  const tillArt = $("till-art");
-  const tillSay = $("till-say");
-  const feed = $("feed");
-  const receiptEl = $("receipt");
-  const rowsEl = $("receipt-rows");
-  const actions = $("actions");
-  const postBtn = $("post-btn");
-  const dlBtn = $("dl-btn");
-  const copyBtn = $("copy-btn");
-  const shareBtn = $("share-btn");
+  /* ---------- config: CA + links ---------- */
+  const links = {
+    pump: MINT && { href: `https://pump.fun/coin/${MINT}`, label: "buy on pump.fun" },
+    dex: MINT && { href: `https://dexscreener.com/solana/${MINT}`, label: "dexscreener" },
+    x: HANDLE && { href: `https://x.com/${HANDLE}`, label: `@${HANDLE}` },
+  };
+  for (const a of $$("[data-link]")) {
+    const l = links[a.dataset.link];
+    if (!l) continue;
+    a.href = l.href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.removeAttribute("aria-disabled");
+    $("[data-label]", a).textContent = l.label;
+  }
+  if (MINT) {
+    $("[data-ca-value]").textContent = MINT;
+    const btn = $("[data-copy]");
+    btn.disabled = false;
+    btn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(MINT); }
+      catch {
+        const t = document.createElement("textarea");
+        t.value = MINT; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+      }
+      $("[data-copy-label]").textContent = "copied";
+      toast("contract address copied");
+      setTimeout(() => ($("[data-copy-label]").textContent = "copy"), 1600);
+    });
+  }
 
-  const canCopyImage = !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
-  const canShareFiles = (() => {
-    try {
-      return !!navigator.canShare && navigator.canShare({ files: [new File([""], "r.png", { type: "image/png" })] });
-    } catch {
-      return false;
+  /* ---------- header ---------- */
+  const top = $(".top");
+  const onScroll = () => top.classList.toggle("is-scrolled", scrollY > 24);
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ---------- bokeh ---------- */
+  const bokeh = $(".sky__bokeh");
+  const bokehColors = ["rgba(255,184,90,1)", "rgba(255,120,90,1)", "rgba(255,214,140,1)", "rgba(110,150,255,1)", "rgba(255,130,180,1)", "rgba(120,220,170,1)"];
+  const nB = innerWidth < 700 ? 7 : 12;
+  for (let i = 0; i < nB; i++) {
+    const s = rand(90, 340);
+    const i_ = document.createElement("i");
+    i_.style.cssText = `left:${rand(0, 100)}%;top:${rand(0, 100)}%;width:${s}px;height:${s}px;` +
+      `--b:${bokehColors[i % bokehColors.length]};--o:${rand(.07, .2).toFixed(2)};--t:${rand(18, 34).toFixed(1)}s;` +
+      `--dx:${rand(-60, 60).toFixed(0)}px;--dy:${rand(-60, 60).toFixed(0)}px;animation-delay:-${rand(0, 20).toFixed(1)}s`;
+    bokeh.appendChild(i_);
+  }
+
+  /* ---------- snow ---------- */
+  (function snow() {
+    const c = $("#snow");
+    const ctx = c.getContext("2d");
+    let W = 0, H = 0, dpr = 1, flakes = [];
+    const sprite = document.createElement("canvas");
+    sprite.width = sprite.height = 32;
+    const sg = sprite.getContext("2d");
+    const g = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(.45, "rgba(255,255,255,.75)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    sg.fillStyle = g; sg.fillRect(0, 0, 32, 32);
+
+    function make(y) {
+      const z = Math.random();
+      return { x: Math.random() * W, y: y ?? Math.random() * H, r: 1 + z * z * 4.2, v: 18 + z * 46, a: .25 + z * .6, s: rand(0, Math.PI * 2), w: rand(.4, 1.3) };
     }
+    function size() {
+      dpr = Math.min(devicePixelRatio || 1, 1.5);
+      W = innerWidth; H = innerHeight;
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.min(reduced ? 40 : 170, Math.round((W * H) / (W < 700 ? 9000 : 7000)));
+      flakes = Array.from({ length: n }, () => make());
+    }
+    let last = performance.now(), raf = 0, t = 0;
+    function frame(now) {
+      const dt = Math.min(.05, (now - last) / 1000);
+      last = now; t += dt;
+      ctx.clearRect(0, 0, W, H);
+      const wind = Math.sin(t * .15) * 10;
+      for (const f of flakes) {
+        f.y += f.v * dt;
+        f.x += (Math.sin(t * f.w + f.s) * 12 + wind) * dt * (f.r / 3);
+        if (f.y > H + 8) Object.assign(f, make(-8));
+        if (f.x > W + 8) f.x = -8; else if (f.x < -8) f.x = W + 8;
+        const d = f.r * 2.4;
+        ctx.globalAlpha = f.a;
+        ctx.drawImage(sprite, f.x - d / 2, f.y - d / 2, d, d);
+      }
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(frame);
+    }
+    size();
+    let rw = innerWidth;
+    addEventListener("resize", () => { if (Math.abs(innerWidth - rw) > 40 || Math.abs(innerHeight - H) > 160) { rw = innerWidth; size(); } });
+    if (reduced) { frame(performance.now()); cancelAnimationFrame(raf); return; }
+    raf = requestAnimationFrame(frame);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) cancelAnimationFrame(raf);
+      else { last = performance.now(); raf = requestAnimationFrame(frame); }
+    });
   })();
 
-  let current = null; // { model, blob: Promise<Blob> }
-  let busy = false;
-
-  /* ---------------- formatting ---------------- */
-
-  const usdFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const usd = (n) => usdFmt.format(n);
-
-  function qty(n) {
-    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
-    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
-    if (n >= 1e3) return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n);
-    if (n >= 1) return String(Number(n.toFixed(4)));
-    return sig(n);
-  }
-
-  function sig(n) {
-    if (!(n > 0)) return "0";
-    if (n >= 1) return usd(n);
-    const decimals = Math.min(12, Math.max(2, 2 - Math.floor(Math.log10(n))));
-    return n.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "");
-  }
-
-  function short(addr) {
-    return addr.slice(0, 4) + "…" + addr.slice(-4);
-  }
-
-  function cleanSym(symbol, mint) {
-    const s = String(symbol || "")
-      .replace(/[\u0000-\u001f\u007f]/g, "")
-      .replace(/^\$+/, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .toUpperCase();
-    const chars = Array.from(s);
-    if (!chars.length) return short(mint);
-    return chars.length > 11 ? chars.slice(0, 10).join("") + "…" : s;
-  }
-
-  function hash(str) {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 0x01000193);
-    }
-    return h >>> 0;
-  }
-
-  function stamp(iso) {
-    const d = new Date(iso);
-    const p = (n) => String(n).padStart(2, "0");
-    return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${String(d.getFullYear()).slice(-2)} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
-
-  // Deterministic barcode: [x, width] pairs in 0..1 units.
-  function barcode(seed) {
-    let s = hash(seed) || 1;
-    const rand = () => {
-      s ^= s << 13;
-      s ^= s >>> 17;
-      s ^= s << 5;
-      return (s >>> 0) / 4294967296;
-    };
-    const units = [1, 1, 1, 2, 2, 3];
-    const bars = [];
-    let x = 0;
-    const push = (w, bar) => {
-      if (bar) bars.push([x, w]);
-      x += w;
-    };
-    push(1, true), push(1, false), push(1, true), push(1, false);
-    while (x < 92) {
-      push(units[Math.floor(rand() * units.length)], true);
-      push(units[Math.floor(rand() * 4)], false);
-    }
-    push(1, true), push(1, false), push(1, true);
-    return bars.map(([bx, w]) => [bx / x, w / x]);
-  }
-
-  /* ---------------- receipt model ---------------- */
-
-  function tierFor(total) {
-    let t = TIERS[0];
-    for (const tier of TIERS) if (total >= tier.min) t = tier;
-    return t;
-  }
-
-  function buildModel(data) {
-    const lines = [];
-    let dustUsd = data.dust?.usd || 0;
-    let dustCount = data.dust?.count || 0;
-
-    const solUsd = data.sol?.usd ?? 0;
-    if (data.sol && data.sol.amount > 0) {
-      if (solUsd >= 1) lines.push({ sym: "SOL", amount: data.sol.amount, price: data.sol.price, usd: solUsd });
-      else {
-        dustUsd += solUsd;
-        dustCount++;
-      }
-    }
-    for (const t of data.tokens || []) {
-      lines.push({ sym: cleanSym(t.symbol, t.mint), amount: t.amount, price: t.price, usd: t.usd });
-    }
-    lines.sort((a, b) => b.usd - a.usd);
-
-    const shown = lines.slice(0, MAX_LINES);
-    const extra = lines.slice(MAX_LINES);
-    const moreCount = extra.length + (data.more?.count || 0);
-    const moreUsd = extra.reduce((s, l) => s + l.usd, 0) + (data.more?.usd || 0);
-    const subtotal = shown.reduce((s, l) => s + l.usd, 0) + moreUsd;
-    const total = subtotal + dustUsd;
-
-    const pinned = MINT && data.pinned && data.pinned.amount > 0 ? data.pinned : null;
-    const tier = tierFor(total);
-    const face = pinned ? HOLDER : tier;
-    const no = String(hash(data.owner + data.fetchedAt.slice(0, 16))).padStart(10, "0").slice(-8);
-
-    const rows = [
-      { t: "logo" },
-      { t: "center", text: "front.fun · the till", cls: "r-s" },
-      { t: "center", text: "open 24 hours. no refunds.", cls: "r-s r-muted" },
-      { t: "rule" },
-      { t: "kv", l: "RECEIPT", r: `No. ${no.slice(0, 4)}-${no.slice(4)}`, cls: "r-s" },
-      { t: "kv", l: "DATE", r: stamp(data.fetchedAt), cls: "r-s" },
-      { t: "kv", l: "CUSTOMER", r: short(data.owner), cls: "r-s" },
-      { t: "rule" },
-    ];
-
-    if (!shown.length) {
-      rows.push({ t: "stamp", text: "*** NO SALE ***" });
-      rows.push({ t: "center", text: "nothing worth ringing up.", cls: "r-s r-muted" });
-    } else {
-      rows.push({ t: "kv", l: "ITEM", r: "USD", cls: "r-xs r-muted" });
-      for (const l of shown) {
-        rows.push({
-          t: "item",
-          l: l.sym,
-          r: usd(l.usd),
-          sub: l.price != null ? `${qty(l.amount)} @ ${sig(l.price)}` : qty(l.amount),
-        });
-      }
-      if (moreCount > 0) {
-        rows.push({ t: "gap" });
-        rows.push({ t: "kv", l: `…AND ${moreCount.toLocaleString("en-US")} MORE`, r: usd(moreUsd), cls: "r-s r-muted" });
-      }
-    }
-
-    if (pinned) {
-      rows.push({ t: "rule" });
-      rows.push({ t: "stamp", text: "$FRONT HOLDER", gold: true });
-      rows.push({
-        t: "item",
-        l: "FRONT",
-        r: pinned.usd != null ? usd(pinned.usd) : "--",
-        sub: pinned.price != null ? `${qty(pinned.amount)} @ ${sig(pinned.price)}` : qty(pinned.amount),
-      });
-    }
-
-    rows.push({ t: "rule" });
-    rows.push({ t: "kv", l: "SUBTOTAL", r: usd(subtotal), cls: "r-bold" });
-    if (dustCount > 0) rows.push({ t: "kv", l: `CRUMBS UNDER $1 (${dustCount.toLocaleString("en-US")})`, r: usd(dustUsd), cls: "r-s r-muted" });
-    if (data.unpricedCount > 0) rows.push({ t: "kv", l: `NO PRICE (${data.unpricedCount.toLocaleString("en-US")})`, r: "--", cls: "r-s r-muted" });
-    if (data.truncated) {
-      rows.push({ t: "center", text: `PARTIAL: FIRST ${data.assetCount.toLocaleString("en-US")} ASSETS ONLY.`, cls: "r-s r-bold" });
-      rows.push({ t: "center", text: "too many items for one receipt. real total is higher.", cls: "r-xs r-muted" });
-    }
-    rows.push({ t: "kv", l: "TAX", r: "0.00", cls: "r-s" });
-    rows.push({ t: "total", l: "TOTAL", r: "$" + usd(total) });
-    rows.push({ t: "rule", dbl: true });
-    rows.push({ t: "center", text: face.say.toUpperCase(), cls: "r-s r-bold" });
-    rows.push({ t: "barcode", seed: data.owner + no });
-    rows.push({ t: "center", text: data.owner, cls: "r-xs r-muted r-wrap" });
-    rows.push({ t: "gap" });
-    rows.push({ t: "center", text: "THANK YOU. COME AGAIN.", cls: "r-m" });
-    rows.push({ t: "center", text: "prices at time of print. not advice.", cls: "r-xs r-muted" });
-
-    return { rows, total, tier, face, owner: data.owner };
-  }
-
-  const NO_SALE = [
-    { t: "logo" },
-    { t: "center", text: "front.fun · the till", cls: "r-s" },
-    { t: "rule" },
-    { t: "stamp", text: "NO SALE" },
-    { t: "center", text: "paste a wallet above.", cls: "r-s r-muted" },
-    { t: "center", text: "he'll ring it up.", cls: "r-s r-muted" },
-    { t: "rule" },
-    { t: "center", text: "THANK YOU. COME AGAIN.", cls: "r-m" },
-  ];
-
-  /* ---------------- DOM receipt ---------------- */
-
-  function el(tag, cls, text) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-  }
-
-  function renderRows(rows) {
-    const frag = document.createDocumentFragment();
-    for (const row of rows) {
-      switch (row.t) {
-        case "logo": {
-          const img = el("img", "r-logo");
-          img.src = "assets/wordmark.svg";
-          img.alt = "FRONT";
-          img.width = 150;
-          img.height = 50;
-          frag.append(img);
-          break;
-        }
-        case "center": {
-          const p = el("p", "r-center " + (row.cls || ""), row.text);
-          if ((row.cls || "").includes("r-wrap")) p.style.wordBreak = "break-all";
-          frag.append(p);
-          break;
-        }
-        case "rule":
-          frag.append(el("div", row.dbl ? "r-rule dbl" : "r-rule"));
-          break;
-        case "gap":
-          frag.append(el("div", "r-gap"));
-          break;
-        case "kv": {
-          const d = el("div", "r-kv " + (row.cls || ""));
-          d.append(el("span", "", row.l), el("span", "", row.r));
-          frag.append(d);
-          break;
-        }
-        case "item": {
-          const d = el("div", "r-item");
-          d.append(el("span", "", row.l), el("span", "", row.r));
-          frag.append(d, el("div", "r-sub", row.sub));
-          break;
-        }
-        case "total": {
-          const d = el("div", "r-total");
-          d.append(el("span", "", row.l), el("span", "", row.r));
-          frag.append(d);
-          break;
-        }
-        case "stamp":
-          frag.append(el("p", "r-stamp" + (row.gold ? " gold" : ""), row.text));
-          break;
-        case "barcode": {
-          const ns = "http://www.w3.org/2000/svg";
-          const svg = document.createElementNS(ns, "svg");
-          svg.setAttribute("class", "r-barcode");
-          svg.setAttribute("viewBox", "0 0 1000 100");
-          svg.setAttribute("preserveAspectRatio", "none");
-          svg.setAttribute("aria-hidden", "true");
-          for (const [x, w] of barcode(row.seed)) {
-            const r = document.createElementNS(ns, "rect");
-            r.setAttribute("x", (x * 1000).toFixed(2));
-            r.setAttribute("width", (w * 1000).toFixed(2));
-            r.setAttribute("height", "100");
-            r.setAttribute("fill", "#1A1714");
-            svg.append(r);
-          }
-          frag.append(svg);
-          break;
-        }
-      }
-    }
-    rowsEl.replaceChildren(frag);
-  }
-
-  async function printOut(rows) {
-    renderRows(rows);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || !feed.animate) return;
-    feed.classList.add("printing");
-    const h = receiptEl.offsetHeight + 12;
-    const steps = Math.min(48, Math.max(10, rows.length + 6));
-    const duration = Math.min(2800, 600 + rows.length * 70);
-    const anim = feed.animate([{ height: "0px" }, { height: h + "px" }], {
-      duration,
-      easing: `steps(${steps}, end)`,
-      fill: "forwards",
+  /* ---------- garlands ---------- */
+  const STRING_COLORS = ["#ff4b4b", "#ffbf3c", "#3ddc84", "#4fa3ff", "#ff7ab3", "#ffe0a8"];
+  function haloDefs(svg, prefix, colors) {
+    const defs = svgEl("defs", {});
+    colors.forEach((col, i) => {
+      const rg = svgEl("radialGradient", { id: `${prefix}${i}` });
+      rg.append(
+        svgEl("stop", { offset: "0", "stop-color": col, "stop-opacity": ".85" }),
+        svgEl("stop", { offset: ".3", "stop-color": col, "stop-opacity": ".32" }),
+        svgEl("stop", { offset: "1", "stop-color": col, "stop-opacity": "0" }),
+      );
+      defs.appendChild(rg);
     });
-    try {
-      await anim.finished;
-    } finally {
-      anim.cancel();
-      feed.classList.remove("printing");
-    }
+    const gl = svgEl("linearGradient", { id: `${prefix}gl`, x1: "0", y1: "0", x2: "1", y2: "0" });
+    gl.append(svgEl("stop", { offset: "0", "stop-color": "#fff", "stop-opacity": ".75" }), svgEl("stop", { offset: ".5", "stop-color": "#fff", "stop-opacity": "0" }));
+    defs.appendChild(gl);
+    svg.appendChild(defs);
   }
 
-  /* ---------------- canvas export ---------------- */
+  function buildGarland(el) {
+    const kind = el.dataset.garland;
+    const W = el.clientWidth, H = el.clientHeight;
+    if (!W) return;
+    el.textContent = "";
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" });
+    const id = `g${kind}`;
+    haloDefs(svg, id, STRING_COLORS);
+    const narrow = W < 700;
+    const swags = kind === "hero" ? (narrow ? 2 : 3) : kind === "foot" ? (narrow ? 2 : 4) : (narrow ? 2 : 3);
+    const y0 = kind === "hero" ? 4 : 10;
+    const sag = kind === "hero" ? (narrow ? 30 : 44) : (narrow ? 28 : 40);
+    const pad = kind === "hero" ? -20 : 0;
+    const span = (W - pad * 2) / swags;
+    const spacing = narrow ? 38 : 48;
+    const wires = svgEl("g", {}), bulbs = svgEl("g", {});
+    let n = 0;
+    for (let s = 0; s < swags; s++) {
+      const x0 = pad + s * span, x1 = x0 + span, cx = (x0 + x1) / 2, cy = y0 + sag * 2;
+      const d = `M${x0},${y0} Q${cx},${cy} ${x1},${y0}`;
+      wires.append(svgEl("path", { d, class: "g-wire" }), svgEl("path", { d, class: "g-wire g-wire--hi", transform: "translate(0,-1)" }));
+      const count = Math.max(3, Math.round(span / spacing));
+      for (let k = 1; k < count; k++) {
+        const t = k / count;
+        const x = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1;
+        const y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y0;
+        const ci = n % STRING_COLORS.length;
+        const col = STRING_COLORS[ci];
+        const rot = rand(-14, 14);
+        const g = svgEl("g", { class: "g-bulb", transform: `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)})` });
+        g.style.setProperty("--t", `${rand(2.2, 5.5).toFixed(2)}s`);
+        g.style.setProperty("--d", `-${rand(0, 5).toFixed(2)}s`);
+        const sc = narrow ? .82 : 1;
+        g.append(
+          svgEl("circle", { class: "g-halo", cx: 0, cy: 16 * sc, r: 26 * sc, fill: `url(#${id}${ci})` }),
+          svgEl("rect", { class: "g-cap", x: -3.6 * sc, y: -1, width: 7.2 * sc, height: 7.5 * sc, rx: 1.5 }),
+          svgEl("path", { class: "g-glass", fill: col, d: bulbPath(sc) }),
+          svgEl("path", { fill: `url(#${id}gl)`, d: bulbPath(sc * .62, 1.4 * sc), opacity: ".8" }),
+        );
+        bulbs.appendChild(g);
+        n++;
+      }
+    }
+    svg.append(wires, bulbs);
+    el.appendChild(svg);
+  }
+  // C9-ish teardrop hanging below the socket, tip pointing down
+  function bulbPath(s, dx = 0) {
+    const w = 6.6 * s, top = 6 * s, h = 22 * s;
+    return `M${-w * .62 + dx},${top} C${-w * 1.15 + dx},${top + h * .42} ${-w * .5 + dx},${top + h} ${dx},${top + h} ` +
+      `C${w * .5 + dx},${top + h} ${w * 1.15 + dx},${top + h * .42} ${w * .62 + dx},${top} Z`;
+  }
+  const garlands = $$("[data-garland]");
+  garlands.forEach(buildGarland);
+  let gw = innerWidth, gTimer = 0;
+  addEventListener("resize", () => {
+    clearTimeout(gTimer);
+    gTimer = setTimeout(() => { if (innerWidth !== gw) { gw = innerWidth; garlands.forEach(buildGarland); } }, 150);
+  });
 
-  const C = {
-    W: 1200,
-    RX: 70,
-    RW: 560,
-    PAD: 36,
-    TOP: 132,
-    ink: "#1A1714",
-    faint: "#8B857A",
-    thermal: "#FBF7EC",
-    wall: "#0F5A3A",
-    wallLine: "#0B4730",
-    red: "#E8352B",
-    paper: "#F3EAD3",
-    paper2: "#E4D8BC",
-    accent: "#F2B705",
-    skin: "#8FC9B0",
+  /* ---------- reveal + counters ---------- */
+  const revealTargets = $$(".section__head, .letter, .story__text, .scene, .replies__title, .reply, .toy__stage, .toy__panel, .faq details, .foot__inner");
+  revealTargets.forEach((el) => el.classList.add("reveal"));
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add("is-in");
+      io.unobserve(e.target);
+    }
+  }, { rootMargin: "0px 0px -8% 0px" });
+  revealTargets.forEach((el) => io.observe(el));
+  $$(".replies .reply").forEach((el, i) => (el.style.transitionDelay = `${(i % 4) * 70}ms`));
+
+  const counters = $$("[data-count]");
+  const cio = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      cio.unobserve(e.target);
+      const el = e.target, end = parseFloat(el.dataset.count), suf = el.dataset.suffix, dec = el.dataset.count.includes(".") ? 1 : 0;
+      if (reduced) continue;
+      const t0 = performance.now(), dur = 1600;
+      const step = (now) => {
+        const p = Math.min(1, (now - t0) / dur), v = end * (1 - (1 - p) ** 3);
+        el.textContent = v.toFixed(dec) + suf;
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }, { threshold: .6 });
+  counters.forEach((el) => cio.observe(el));
+
+  /* ---------- toy ---------- */
+  // classic = each bulb's own glass colour from the render; the rest repaint the string.
+  const PALETTES = {
+    warm: ["#ffd9a0", "#ffc77a", "#ffe6bf", "#ffb85c"],
+    candy: ["#ff3d5a", "#fff1ea"],
+    ice: ["#8fd8ff", "#e8f6ff", "#5aa9ff", "#b9e6ff"],
+    sakura: ["#ff9ec7", "#ffd1e4", "#ff7ab3", "#fff0f6"],
   };
-  const MONO = '"Azeret Mono", ui-monospace, monospace';
-  const DISPLAY = 'Bungee, Impact, sans-serif';
+  const PARTY = ["#ff4b4b", "#3ddc84", "#4fa3ff", "#ffbf3c", "#ff7ab3", "#b98cff"];
+  const stage = $("[data-toy-stage]");
+  const toyImg = $("[data-toy-img]");
+  const toySvg = $("[data-toy-svg]");
+  const countEl = $("[data-toy-count]");
+  const litImg = new Image();
+  litImg.decoding = "async";
+  litImg.src = stage.dataset.lit;
+  const state = { power: true, palette: "classic", mode: "twinkle", bulbs: [], W: 1100, H: 1070, visible: false, lit: null, litOn: 1 };
 
-  function rowStyle(row) {
-    const cls = row.cls || "";
-    const size = cls.includes("r-xs") ? 13 : cls.includes("r-s") ? 15 : cls.includes("r-m") ? 17 : 17;
-    const weight = cls.includes("r-bold") || cls.includes("r-m") ? 700 : cls.includes("r-s") || cls.includes("r-xs") ? 500 : 600;
-    return { font: `${weight} ${size}px ${MONO}`, lh: Math.round(size * 1.48), color: cls.includes("r-muted") ? C.faint : C.ink };
+  async function loadToy() {
+    const data = await (await fetch(stage.dataset.bulbs)).json();
+    state.W = data.width; state.H = data.height;
+    state.bulbs = data.bulbs.map((b, i) => ({ x: b.x, y: b.y, r: b.r, own: b.color, i, on: true, k: 1, seed: Math.random() * 10 }));
+    renderToy();
   }
 
-  function rowHeight(ctx, row, iw) {
-    switch (row.t) {
-      case "logo":
-        return 84;
-      case "rule":
-        return row.dbl ? 30 : 24;
-      case "gap":
-        return 10;
-      case "item":
-        return 54;
-      case "total":
-        return 50;
-      case "stamp":
-        return 58;
-      case "barcode":
-        return 92;
-      case "center": {
-        const st = rowStyle(row);
-        ctx.font = st.font;
-        return wrap(ctx, row.text, iw).length * st.lh;
-      }
-      default:
-        return rowStyle(row).lh;
-    }
+  function colorOf(b, beat = 0) {
+    if (state.mode === "party") return PARTY[(b.i + beat) % PARTY.length];
+    if (state.palette === "classic") return b.own;
+    const pal = PALETTES[state.palette];
+    return pal[b.i % pal.length];
   }
 
-  function wrap(ctx, text, width) {
-    if (ctx.measureText(text).width <= width) return [text];
-    const out = [];
-    let line = "";
-    for (const ch of Array.from(text)) {
-      if (ctx.measureText(line + ch).width > width && line) {
-        out.push(line);
-        line = ch;
-      } else line += ch;
-    }
-    if (line) out.push(line);
-    return out;
-  }
-
-  function fit(ctx, text, width) {
-    if (ctx.measureText(text).width <= width) return text;
-    const chars = Array.from(text);
-    while (chars.length > 1 && ctx.measureText(chars.join("") + "…").width > width) chars.pop();
-    return chars.join("") + "…";
-  }
-
-  function loadImage(src) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = src;
+  // A lit render sits over the unlit one. Each bulb punches a soft hole in the lit layer as it dims,
+  // so the real unlit bulb shows through; on top, an additive glow in the bulb's colour.
+  function renderToy(beat = 0) {
+    const { W, H } = state;
+    toySvg.textContent = "";
+    toySvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    toySvg.setAttribute("preserveAspectRatio", "xMidYMax meet");
+    const colors = [...new Set(state.bulbs.map((b) => colorOf(b, beat)))];
+    haloDefs(toySvg, "t", colors);
+    const defs = toySvg.querySelector("defs");
+    const mg = svgEl("radialGradient", { id: "tmg" });
+    mg.append(svgEl("stop", { offset: ".45", "stop-color": "#000" }), svgEl("stop", { offset: "1", "stop-color": "#000", "stop-opacity": "0" }));
+    defs.appendChild(mg);
+    colors.forEach((col, ci) => {
+      const cg = svgEl("radialGradient", { id: `tc${ci}` });
+      cg.append(
+        svgEl("stop", { offset: "0", "stop-color": "#fff", "stop-opacity": ".95" }),
+        svgEl("stop", { offset: ".35", "stop-color": col, "stop-opacity": ".95" }),
+        svgEl("stop", { offset: "1", "stop-color": col, "stop-opacity": "0" }),
+      );
+      defs.appendChild(cg);
     });
-  }
-
-  function drawAwning(ctx, W) {
-    const sw = 75;
-    for (let x = 0, i = 0; x < W; x += sw, i++) {
-      ctx.fillStyle = i % 2 ? C.paper : C.red;
-      ctx.fillRect(x, 0, sw, 62);
+    const mask = svgEl("mask", { id: "tlm", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H });
+    mask.appendChild(svgEl("rect", { width: W, height: H, fill: "#fff" }));
+    defs.appendChild(mask);
+    state.lit = svgEl("image", { href: stage.dataset.lit, width: W, height: H, mask: "url(#tlm)", class: "t-lit" });
+    toySvg.appendChild(state.lit);
+    const glow = svgEl("g", { class: "t-glow" });
+    const hits = svgEl("g", {});
+    const hitR = W * .026;
+    for (const b of state.bulbs) {
+      const ci = colors.indexOf(colorOf(b, beat));
+      b.color = colors[ci];
+      b.hole = svgEl("circle", { cx: b.x, cy: b.y, r: b.r * 1.9, fill: "url(#tmg)" });
+      mask.appendChild(b.hole);
+      b.halo = svgEl("circle", { cx: b.x, cy: b.y, r: b.r * 4.2, fill: `url(#t${ci})` });
+      b.core = svgEl("circle", { cx: b.x, cy: b.y, r: b.r * 1.35, fill: `url(#tc${ci})` });
+      glow.append(b.halo, b.core);
+      b.el = svgEl("circle", { class: "t-bulb", cx: b.x, cy: b.y, r: Math.max(hitR, b.r * 1.6), tabindex: "0", role: "button", "aria-pressed": String(b.on), "aria-label": `light ${b.i + 1}` });
+      hits.appendChild(b.el);
     }
-    for (let x = 0, i = 0; x < W; x += sw, i++) {
-      ctx.beginPath();
-      ctx.arc(x + sw / 2, 64, sw / 2 - 1, 0, Math.PI);
-      ctx.fillStyle = i % 2 ? C.paper : C.red;
-      ctx.fill();
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = C.ink;
-      ctx.stroke();
-    }
-    ctx.fillStyle = C.ink;
-    ctx.fillRect(0, 60, W, 6);
+    toySvg.append(glow, hits);
+    applyFrame(performance.now());
   }
 
-  async function renderPng(model) {
-    await Promise.all([
-      document.fonts.load(`600 17px ${MONO}`),
-      document.fonts.load(`700 17px ${MONO}`),
-      document.fonts.load(`500 15px ${MONO}`),
-      document.fonts.load(`400 30px ${DISPLAY}`),
-    ]);
-    const [logo, art] = await Promise.all([loadImage("assets/wordmark.svg"), loadImage(ART(model.face.art))]);
-
-    const { W, RX, RW, PAD, TOP } = C;
-    const IW = RW - PAD * 2;
-    const measure = document.createElement("canvas").getContext("2d");
-    const RH = 44 + model.rows.reduce((s, r) => s + rowHeight(measure, r, IW), 0) + 30;
-    const COUNTER = 64;
-    const H = Math.max(830, TOP + RH + 14 + COUNTER + 40);
-    const S = 2;
-
-    const canvas = document.createElement("canvas");
-    canvas.width = W * S;
-    canvas.height = H * S;
-    const ctx = canvas.getContext("2d");
-    ctx.scale(S, S);
-    ctx.textBaseline = "alphabetic";
-
-    // wall
-    ctx.fillStyle = C.wall;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = C.wallLine;
-    for (let x = 0; x < W; x += 60) ctx.fillRect(x, 0, 2, H);
-    for (let y = 0; y < H; y += 60) ctx.fillRect(0, y, W, 2);
-
-    // counter
-    ctx.fillStyle = C.paper2;
-    ctx.fillRect(0, H - COUNTER, W, COUNTER);
-    ctx.fillStyle = C.ink;
-    ctx.fillRect(0, H - COUNTER - 5, W, 5);
-
-    drawAwning(ctx, W);
-
-    // right side: sign + till. On tall receipts the sign sits midway down the wall.
-    const artSize = 540;
-    const artX = W - artSize - 24;
-    const artY = Math.max(TOP + 150, H - COUNTER - artSize * 0.9 + 6);
-    const signY = Math.max(TOP + 40, Math.min(artY - 150, TOP + (artY - TOP) / 2 - 60));
-    const SX = W - 60;
-    ctx.textAlign = "right";
-    ctx.font = `400 40px ${DISPLAY}`;
-    ctx.fillStyle = C.ink;
-    ctx.fillText("RECEIPTS OR IT", SX + 4, signY + 4);
-    ctx.fillText("DIDN'T HAPPEN.", SX + 4, signY + 50 + 4);
-    ctx.fillStyle = C.paper;
-    ctx.fillText("RECEIPTS OR IT", SX, signY);
-    ctx.fillStyle = C.accent;
-    ctx.fillText("DIDN'T HAPPEN.", SX, signY + 50);
-    ctx.font = `600 22px ${MONO}`;
-    ctx.fillStyle = C.paper;
-    ctx.fillText("front.fun  ·  $FRONT", SX, signY + 94);
-    ctx.drawImage(art, artX, artY, artSize, artSize);
-
-    // receipt shadow + paper + torn edge
-    const ry = TOP;
-    const teeth = (x0, y0, color) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      for (let x = x0; x < x0 + RW; x += 16) {
-        ctx.lineTo(Math.min(x + 8, x0 + RW), y0 + 10);
-        ctx.lineTo(Math.min(x + 16, x0 + RW), y0);
-      }
-      ctx.closePath();
-      ctx.fill();
-    };
-    ctx.fillStyle = C.wallLine;
-    ctx.fillRect(RX + 12, ry + 12, RW, RH);
-    teeth(RX + 12, ry + 12 + RH, C.wallLine);
-    ctx.fillStyle = C.thermal;
-    ctx.fillRect(RX, ry, RW, RH);
-    teeth(RX, ry + RH, C.thermal);
-
-    // rows
-    let y = ry + 44;
-    const L = RX + PAD;
-    const R = RX + RW - PAD;
-    for (const row of model.rows) {
-      const h = rowHeight(ctx, row, IW);
-      const st = rowStyle(row);
-      switch (row.t) {
-        case "logo": {
-          const lw = 190;
-          ctx.drawImage(logo, RX + (RW - lw) / 2, y, lw, (lw * logo.height) / logo.width || 64);
-          break;
-        }
-        case "center": {
-          ctx.font = st.font;
-          ctx.fillStyle = st.color;
-          ctx.textAlign = "center";
-          wrap(ctx, row.text, IW).forEach((line, i) => ctx.fillText(line, RX + RW / 2, y + st.lh * (i + 1) - st.lh * 0.3));
-          break;
-        }
-        case "rule": {
-          ctx.fillStyle = "rgba(26,23,20,0.5)";
-          if (row.dbl) {
-            ctx.fillRect(L, y + 11, IW, 2);
-            ctx.fillRect(L, y + 17, IW, 2);
-          } else for (let x = L; x < R; x += 10) ctx.fillRect(x, y + 11, 6, 2);
-          break;
-        }
-        case "kv": {
-          ctx.font = st.font;
-          ctx.fillStyle = st.color;
-          const by = y + st.lh * 0.72;
-          ctx.textAlign = "right";
-          ctx.fillText(row.r, R, by);
-          ctx.textAlign = "left";
-          ctx.fillText(fit(ctx, row.l, IW - ctx.measureText(row.r).width - 16), L, by);
-          break;
-        }
-        case "item": {
-          ctx.font = `600 19px ${MONO}`;
-          ctx.fillStyle = C.ink;
-          ctx.textAlign = "right";
-          ctx.fillText(row.r, R, y + 26);
-          ctx.textAlign = "left";
-          ctx.fillText(fit(ctx, row.l, IW - ctx.measureText(row.r).width - 16), L, y + 26);
-          ctx.font = `500 14px ${MONO}`;
-          ctx.fillStyle = C.faint;
-          ctx.fillText(fit(ctx, row.sub, IW), L, y + 46);
-          break;
-        }
-        case "total": {
-          ctx.font = `400 30px ${DISPLAY}`;
-          ctx.fillStyle = C.ink;
-          ctx.textAlign = "left";
-          ctx.fillText(row.l, L, y + 40);
-          ctx.textAlign = "right";
-          let size = 30;
-          while (size > 18 && ctx.measureText(row.r).width > IW - 140) ctx.font = `400 ${--size}px ${DISPLAY}`;
-          ctx.fillText(row.r, R, y + 40);
-          break;
-        }
-        case "stamp": {
-          ctx.save();
-          ctx.translate(RX + RW / 2, y + 29);
-          ctx.rotate((-1.2 * Math.PI) / 180);
-          const sw = IW - 20;
-          if (row.gold) {
-            ctx.fillStyle = C.accent;
-            ctx.fillRect(-sw / 2, -18, sw, 36);
-          }
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = C.ink;
-          ctx.strokeRect(-sw / 2, -18, sw, 36);
-          ctx.font = `700 18px ${MONO}`;
-          ctx.fillStyle = C.ink;
-          ctx.textAlign = "center";
-          ctx.fillText(row.text, 0, 6);
-          ctx.restore();
-          break;
-        }
-        case "barcode": {
-          ctx.fillStyle = C.ink;
-          for (const [bx, bw] of barcode(row.seed)) ctx.fillRect(L + bx * IW, y + 16, Math.max(1, bw * IW), 62);
-          break;
-        }
-      }
-      y += h;
-    }
-
-    // printer slot over the top of the receipt
-    const sx = RX - 22;
-    const sw = RW + 44;
-    ctx.fillStyle = C.ink;
-    roundRect(ctx, sx, ry - 26 + 5, sw, 36, 12);
-    ctx.fill();
-    ctx.fillStyle = C.skin;
-    roundRect(ctx, sx, ry - 26, sw, 36, 12);
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = C.ink;
-    ctx.stroke();
-    ctx.fillStyle = C.ink;
-    roundRect(ctx, sx + 22, ry - 16, sw - 44, 10, 5);
-    ctx.fill();
-
-    return new Promise((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("png failed"))), "image/png"),
-    );
+  function bulbFor(el) { return state.bulbs.find((x) => x.el === el); }
+  function toggleBulb(b) {
+    b.on = !b.on;
+    b.el.setAttribute("aria-pressed", String(b.on));
+    if (!state.power) setPower(true);
+    applyFrame(performance.now());
   }
-
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  /* ---------------- UI ---------------- */
-
-  let toastTimer;
-  function toast(text) {
-    let t = document.querySelector(".toast");
-    if (!t) {
-      t = el("div", "toast");
-      t.setAttribute("role", "status");
-      document.body.append(t);
-    }
-    t.textContent = text;
-    requestAnimationFrame(() => t.classList.add("show"));
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
-  }
-
-  function say(text) {
-    tillSay.textContent = text;
-    tillSay.classList.remove("pop");
-    void tillSay.offsetWidth;
-    tillSay.classList.add("pop");
-  }
-
-  function setArt(name, alt) {
-    tillArt.src = ART(name);
-    tillArt.alt = alt;
-  }
-
-  function setMsg(text, isError) {
-    msg.textContent = text || "";
-    msg.classList.toggle("is-error", !!isError);
-    input.setAttribute("aria-invalid", isError ? "true" : "false");
-  }
-
-  function extractAddress(raw) {
-    const found = String(raw || "").match(ADDRESS_IN_TEXT) || [];
-    return found.find((a) => ADDRESS.test(a)) || null;
-  }
-
-  async function fetchHoldings(owner) {
-    const u = new URL(API + "/v1/holdings");
-    u.searchParams.set("owner", owner);
-    if (MINT) u.searchParams.set("pin", MINT);
-    let res;
-    try {
-      res = await fetch(u, { headers: { accept: "application/json" } });
-    } catch {
-      throw new Error("register jammed. check your connection and try again.");
-    }
-    if (res.status === 429) throw new Error("slow down. one at a time. try again in a minute.");
-    if (res.status === 400) throw new Error("that's not a wallet.");
-    if (!res.ok) throw new Error("register jammed. try again.");
-    return res.json();
-  }
-
-  async function ring(addr) {
-    if (busy) return;
-    const owner = extractAddress(addr);
-    if (!owner) {
-      setMsg("that's not a solana wallet. 32 to 44 characters, no 0, O, I or l.", true);
-      say("that's not a wallet.");
-      return;
-    }
-    input.value = owner;
-    busy = true;
-    ringBtn.disabled = true;
-    ringBtn.textContent = "ringing…";
-    actions.hidden = true;
-    setMsg("");
-    say("ringing it up.");
-    tillArt.classList.add("ringing");
-    if (window.innerWidth < 900) $("register").scrollIntoView({ behavior: "smooth", block: "start" });
-
-    try {
-      const data = await fetchHoldings(owner);
-      const model = buildModel(data);
-      current = { model, blob: null };
-      history.replaceState(null, "", `?w=${owner}`);
-      await printOut(model.rows);
-      setArt(model.face.art, `the till: ${model.face === HOLDER ? "$FRONT holder" : model.tier.name}.`);
-      say(model.face.say);
-      setMsg(`rung up ${short(owner)} at ${new Date(data.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`);
-      actions.hidden = false;
-      current.blob = renderPng(model);
-      current.blob.catch(() => {});
-    } catch (err) {
-      setMsg(err.message, true);
-      say(err.message);
-      setArt("idle", "the till, waiting.");
-    } finally {
-      busy = false;
-      ringBtn.disabled = false;
-      ringBtn.textContent = "ring it up";
-      tillArt.classList.remove("ringing");
-    }
-  }
-
-  function filename() {
-    return `front-receipt-${current.model.owner.slice(0, 6)}.png`;
-  }
-
-  async function download() {
-    const blob = await current.blob;
-    const url = URL.createObjectURL(blob);
-    const a = el("a");
-    a.href = url;
-    a.download = filename();
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }
-
-  function copyImage() {
-    // ClipboardItem gets the promise directly so Safari keeps the user gesture.
-    return navigator.clipboard.write([new ClipboardItem({ "image/png": current.blob })]);
-  }
-
-  /* ---------------- wire up ---------------- */
-
-  function applyConfig() {
-    document.querySelectorAll("[data-x-link]").forEach((a) => {
-      if (!HANDLE) return; // stays as the disabled "x · soon" from the markup
-      a.href = `https://x.com/${HANDLE}`;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.removeAttribute("aria-disabled");
-      a.classList.remove("is-off");
-    });
-    if (HANDLE) document.querySelectorAll("[data-x-handle]").forEach((s) => (s.textContent = "@" + HANDLE));
-    document.querySelectorAll("[data-ca-value]").forEach((c) => (c.textContent = MINT || "soon"));
-    document.querySelectorAll("[data-ca-copy]").forEach((b) => {
-      b.disabled = !MINT;
-      b.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(MINT);
-          toast("CA copied.");
-        } catch {
-          toast("couldn't copy. select it by hand.");
-        }
-      });
-    });
-    if (!MINT) return;
-    document.querySelectorAll("[data-pump-link]").forEach((a) => {
-      a.href = `https://pump.fun/coin/${MINT}`;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.removeAttribute("aria-disabled");
-      a.classList.remove("is-off");
-      if (a.classList.contains("btn")) a.textContent = "buy on pump.fun";
-    });
-    document.querySelectorAll("[data-dex-link]").forEach((a) => {
-      a.href = `https://dexscreener.com/solana/${MINT}`;
-      a.hidden = false;
-    });
-  }
-
-  function renderSizeBoard() {
-    const board = $("size-board");
-    const frag = document.createDocumentFragment();
-    for (const t of TIERS) {
-      const li = el("li", t.dark ? "dark" : "");
-      const img = el("img");
-      img.src = ART(t.art);
-      img.alt = `the till, ${t.name}`;
-      img.decoding = "async";
-      img.width = 720;
-      img.height = 720;
-      li.append(img, el("b", "", t.name), el("span", "", t.range));
-      frag.append(li);
-    }
-    board.replaceChildren(frag);
-  }
-
-  form.addEventListener("submit", (e) => {
+  toySvg.addEventListener("click", (e) => {
+    const b = e.target.classList.contains("t-bulb") && bulbFor(e.target);
+    if (b) toggleBulb(b);
+  });
+  toySvg.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const b = e.target.classList.contains("t-bulb") && bulbFor(e.target);
+    if (!b) return;
     e.preventDefault();
-    ring(input.value);
+    toggleBulb(b);
   });
 
-  input.addEventListener("paste", () => setTimeout(() => extractAddress(input.value) && ring(input.value), 0));
-
-  $("sample-btn").addEventListener("click", () => {
-    input.value = SAMPLE;
-    ring(SAMPLE);
-  });
-
-  $("phantom-btn").addEventListener("click", async () => {
-    const provider = window.phantom?.solana || (window.solana?.isPhantom ? window.solana : null);
-    if (!provider) {
-      if (/android|iphone|ipad|ipod/i.test(navigator.userAgent)) {
-        location.href = `https://phantom.app/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`;
-      } else {
-        setMsg("no phantom found. paste the address instead.", true);
+  function intensity(b, t) {
+    if (!state.power || !b.on) return 0;
+    const n = state.bulbs.length;
+    switch (state.mode) {
+      case "twinkle": {
+        const v = Math.sin(t * (1.1 + (b.seed % 1.3)) + b.seed * 7);
+        return v > .86 ? .2 : .85 + .15 * Math.sin(t * 2.3 + b.seed);
       }
-      return;
+      case "chase": {
+        const pos = (t * 14) % n;
+        let d = Math.abs(b.i - pos); d = Math.min(d, n - d);
+        return .4 + .6 * Math.max(0, 1 - d / 8);
+      }
+      case "party":
+        return (Math.floor(t * 4 + b.seed) + b.i) % 3 === 0 ? .1 : 1;
+      default:
+        return 1;
     }
-    try {
-      const res = await provider.connect();
-      const addr = (res?.publicKey || provider.publicKey).toString();
-      input.value = addr;
-      ring(addr);
-    } catch {
-      setMsg("wallet said no. paste the address instead.", true);
-    }
-  });
-
-  postBtn.addEventListener("click", async () => {
-    const intent = `https://x.com/intent/post?text=${encodeURIComponent(POST_TEXT)}`;
-    let note = "receipt saved. attach it to the post.";
-    try {
-      if (canCopyImage) {
-        await copyImage();
-        note = "receipt copied. paste it into the post.";
-      } else await download();
-    } catch {
-      await download().catch(() => {});
-    }
-    const w = window.open(intent, "_blank");
-    if (w) w.opener = null;
-    else location.href = intent;
-    toast(note);
-  });
-
-  dlBtn.addEventListener("click", () => download().then(() => toast("receipt saved.")).catch(() => toast("register jammed. try again.")));
-
-  if (canCopyImage) {
-    copyBtn.hidden = false;
-    copyBtn.addEventListener("click", () =>
-      copyImage()
-        .then(() => toast("receipt copied."))
-        .catch(() => toast("couldn't copy. download it instead.")),
-    );
   }
 
-  if (canShareFiles) {
-    shareBtn.hidden = false;
-    shareBtn.addEventListener("click", async () => {
-      try {
-        const file = new File([await current.blob], filename(), { type: "image/png" });
-        await navigator.share({ files: [file], text: POST_TEXT });
-      } catch {
-        // dismissed
-      }
+  let lastBeat = -1;
+  function applyFrame(now) {
+    const t = now / 1000;
+    if (state.mode === "party" && state.power) {
+      const beat = Math.floor(t * 2);
+      if (beat !== lastBeat) { lastBeat = beat; renderToy(beat); return; }
+    }
+    const classic = state.palette === "classic" && state.mode !== "party";
+    let on = 0, sum = 0;
+    for (const b of state.bulbs) {
+      const k = intensity(b, t);
+      b.k = k; sum += k;
+      if (b.on) on++;
+      // classic: the render's own lit bulb shows; other colours: hide it and paint ours
+      b.hole.setAttribute("opacity", classic ? (1 - k).toFixed(3) : "1");
+      b.core.setAttribute("opacity", classic ? (k * .35).toFixed(3) : k.toFixed(3));
+      b.halo.setAttribute("opacity", (k * .75).toFixed(3));
+    }
+    const n = state.bulbs.length || 1;
+    state.litOn = state.power ? .2 + .8 * (sum / n) : 0;
+    state.lit.setAttribute("opacity", state.litOn.toFixed(3));
+    countEl.textContent = state.power ? `${on} of ${state.bulbs.length} lights on` : "unplugged";
+  }
+
+  let toyRaf = 0, lastTick = 0;
+  function loop(now) {
+    toyRaf = requestAnimationFrame(loop);
+    if (now - lastTick < 33) return;
+    lastTick = now;
+    applyFrame(now);
+  }
+  function syncLoop() {
+    const run = state.visible && state.power && state.mode !== "steady" && !document.hidden && !reduced;
+    if (run && !toyRaf) toyRaf = requestAnimationFrame(loop);
+    if (!run && toyRaf) { cancelAnimationFrame(toyRaf); toyRaf = 0; applyFrame(performance.now()); }
+  }
+  new IntersectionObserver(([e]) => { state.visible = e.isIntersecting; syncLoop(); }).observe(stage);
+  document.addEventListener("visibilitychange", syncLoop);
+
+  const powerBtn = $("[data-toy-power]");
+  function setPower(v) {
+    state.power = v;
+    powerBtn.setAttribute("aria-checked", String(v));
+    $("[data-toy-power-label]").textContent = v ? "plugged in" : "unplugged";
+    stage.classList.toggle("is-off", !v);
+    applyFrame(performance.now());
+    syncLoop();
+  }
+  powerBtn.addEventListener("click", () => setPower(!state.power));
+
+  function radio(group, attr, key) {
+    group.addEventListener("click", (e) => {
+      const btn = e.target.closest(`[${attr}]`);
+      if (!btn) return;
+      $$(`[${attr}]`, group).forEach((b) => b.setAttribute("aria-checked", String(b === btn)));
+      state[key] = btn.getAttribute(attr);
+      lastBeat = -1;
+      renderToy();
+      if (!state.power) setPower(true);
+      syncLoop();
     });
   }
+  radio($("[data-toy-palettes]"), "data-palette", "palette");
+  radio($("[data-toy-modes]"), "data-mode", "mode");
 
-  applyConfig();
-  renderSizeBoard();
-  renderRows(NO_SALE);
+  const allBtn = $("[data-toy-all]");
+  allBtn.addEventListener("click", () => {
+    const anyOff = state.bulbs.some((b) => !b.on);
+    state.bulbs.forEach((b) => { b.on = anyOff; b.el.setAttribute("aria-pressed", String(anyOff)); });
+    allBtn.textContent = anyOff ? "all off" : "all on";
+    if (!state.power) setPower(true);
+    applyFrame(performance.now());
+  });
 
-  const fromUrl = new URLSearchParams(location.search).get("w");
-  if (fromUrl && ADDRESS.test(fromUrl)) {
-    input.value = fromUrl;
-    ring(fromUrl);
+  $("[data-toy-download]").addEventListener("click", async () => {
+    if (!litImg.complete) await litImg.decode().catch(() => {});
+    const { W, H } = state;
+    const pad = Math.round(W * .08);
+    const cw = W + pad * 2, ch = H + pad * 2;
+    const c = document.createElement("canvas");
+    c.width = cw; c.height = ch;
+    const x = c.getContext("2d");
+    const bg = x.createRadialGradient(cw * .5, ch * .4, 0, cw * .5, ch * .4, cw * .8);
+    bg.addColorStop(0, "#1a2556"); bg.addColorStop(.6, "#0b1131"); bg.addColorStop(1, "#060a1e");
+    x.fillStyle = bg; x.fillRect(0, 0, cw, ch);
+    const fl = x.createRadialGradient(cw * .5, ch, 0, cw * .5, ch, cw * .6);
+    fl.addColorStop(0, "rgba(200,215,255,.18)"); fl.addColorStop(1, "rgba(200,215,255,0)");
+    x.fillStyle = fl; x.fillRect(0, 0, cw, ch);
+    if (state.power) {
+      const hg = x.createRadialGradient(cw * .5, ch * .52, 0, cw * .5, ch * .52, cw * .55);
+      hg.addColorStop(0, `rgba(255,196,90,${(.28 * state.litOn).toFixed(3)})`); hg.addColorStop(1, "rgba(255,196,90,0)");
+      x.fillStyle = hg; x.fillRect(0, 0, cw, ch);
+    }
+    for (let i = 0; i < 140; i++) {
+      x.globalAlpha = .15 + Math.random() * .55; x.fillStyle = "#fff";
+      x.beginPath(); x.arc(Math.random() * cw, Math.random() * ch, 1 + Math.random() * 3.2, 0, 7); x.fill();
+    }
+    x.globalAlpha = 1;
+    if (!state.power) x.filter = "brightness(.55) saturate(.8)";
+    x.drawImage(toyImg, pad, pad, W, H);
+    x.filter = "none";
+    const classic = state.palette === "classic" && state.mode !== "party";
+    if (state.litOn > 0) {
+      const l = document.createElement("canvas");
+      l.width = W; l.height = H;
+      const lx = l.getContext("2d");
+      lx.drawImage(litImg, 0, 0, W, H);
+      lx.globalCompositeOperation = "destination-out";
+      for (const b of state.bulbs) {
+        const a = classic ? 1 - b.k : 1;
+        if (a <= 0) continue;
+        const g = lx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.9);
+        g.addColorStop(.45, `rgba(0,0,0,${a})`); g.addColorStop(1, "rgba(0,0,0,0)");
+        lx.fillStyle = g; lx.beginPath(); lx.arc(b.x, b.y, b.r * 1.9, 0, 7); lx.fill();
+      }
+      x.globalAlpha = state.litOn;
+      x.drawImage(l, pad, pad);
+      x.globalAlpha = 1;
+    }
+    x.save();
+    x.translate(pad, pad);
+    x.globalCompositeOperation = "screen";
+    for (const b of state.bulbs) {
+      if (!b.k) continue;
+      const h = x.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 4.2);
+      const ha = b.k * .75;
+      h.addColorStop(0, hexA(b.color, .85 * ha)); h.addColorStop(.3, hexA(b.color, .32 * ha)); h.addColorStop(1, hexA(b.color, 0));
+      x.fillStyle = h; x.beginPath(); x.arc(b.x, b.y, b.r * 4.2, 0, 7); x.fill();
+      const ca = classic ? b.k * .35 : b.k;
+      const cg = x.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.35);
+      cg.addColorStop(0, `rgba(255,255,255,${(.95 * ca).toFixed(3)})`); cg.addColorStop(.35, hexA(b.color, .95 * ca)); cg.addColorStop(1, hexA(b.color, 0));
+      x.fillStyle = cg; x.beginPath(); x.arc(b.x, b.y, b.r * 1.35, 0, 7); x.fill();
+    }
+    x.restore();
+    const fs = Math.round(cw * .032);
+    x.textBaseline = "alphabetic";
+    x.font = `900 ${fs}px "Zen Maru", sans-serif`;
+    x.fillStyle = "rgba(247,238,220,.92)";
+    x.fillText("そらジロー", pad * .6, pad * .6 + fs);
+    x.font = `500 ${Math.round(fs * .6)}px "Azeret Mono", monospace`;
+    x.fillStyle = "rgba(247,238,220,.55)";
+    x.textAlign = "right";
+    x.fillText("$SORAJIRO · front.fun", cw - pad * .6, ch - pad * .5);
+    c.toBlob((blob) => {
+      if (!blob) return toast("couldn't save, try again");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "sorajiro-lights.png";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast("saved sorajiro-lights.png");
+    }, "image/png");
+  });
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.max(0, a).toFixed(3)})`;
   }
+
+  loadToy();
 })();

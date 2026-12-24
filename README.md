@@ -1,53 +1,38 @@
 # front.fun
 
-The $FRONT site. The till rings up what a Solana wallet actually holds and prints it as a receipt.
+The $SORAJIRO site: a little weather cloud who was asked what he put on his christmas tree, and became the tree.
 
-- `docs/` is the static site, served by GitHub Pages at https://front.fun (custom domain in `docs/CNAME`).
-- `api/` is the holdings proxy on Railway (project `front-fun-api`), live at https://front-fun-api-production.up.railway.app. It keeps the Helius key server-side.
+`docs/` is the whole site (plain HTML, CSS and JS, no build step). GitHub Pages serves it at https://front.fun (custom domain in `docs/CNAME`). Pushing to `main` redeploys in about a minute.
 
 ## Launch day: set the CA and the X handle
 
 Everything lives in one file, `docs/config.js`:
 
 ```js
-window.FRONT_CONFIG = {
-  FRONT_MINT: "",            // paste the $FRONT mint here
-  X_HANDLE: "FRONT_HANDLE",  // the X handle, without the @
-  API_URL: "https://front-fun-api-production.up.railway.app",
+window.SORAJIRO_CONFIG = {
+  SORAJIRO_MINT: "", // paste the $SORAJIRO mint here
+  X_HANDLE: "",      // the X handle, without the @
 };
 ```
 
-- **`FRONT_MINT`**: while it's empty the site shows `CA: soon` and the pump.fun button is greyed out. Once you paste the mint, the CA bar gets a working copy button, the pump.fun and DexScreener buttons turn on, and wallets holding $FRONT get a `$FRONT HOLDER` line on their receipt (and the happy till art).
-- **`X_HANDLE`**: every X link and every `@handle` on the page comes from this value. While it is empty or still the placeholder `FRONT_HANDLE`, the X buttons read "x · soon" and link nowhere.
+- **`SORAJIRO_MINT`**: while it's empty the CA bar reads `CA: soon`, the copy button is off, and the pump.fun and dexscreener buttons are greyed out and say "soon". Paste the mint and the CA bar shows it with a working copy button, "buy on pump.fun" links to `https://pump.fun/coin/<mint>` and "dexscreener" links to `https://dexscreener.com/solana/<mint>`.
+- **`X_HANDLE`**: while it's empty every X button reads "x · soon" and links nowhere. Set it (for example `sorajirofun`) and they all read `@sorajirofun` and open `https://x.com/sorajirofun`.
 
-Edit the file on GitHub (pencil icon) or locally, then commit to `main`. Pages redeploys in about a minute.
+Edit the file on GitHub (pencil icon) or locally, then commit to `main`.
 
-## The receipt
+## What's on the page
 
-1. The browser calls `GET {API_URL}/v1/holdings?owner=<wallet>` (plus `&pin=<FRONT_MINT>` once the mint is set).
-2. The proxy calls Helius DAS `getAssetsByOwner` (fungible tokens + native SOL, up to 3,000 assets; wallets past that get a "PARTIAL" line on the receipt) and prices tokens with Jupiter price v3. If Jupiter has no price, it falls back to Helius `price_info`. Jupiter prices on pools with under $1k liquidity are ignored.
-3. The site sorts the lines by USD and prints the top 12. Lines over $1 past that become `…and N more`. Anything under $1 is summed as `crumbs under $1`.
-4. The art depends on the total: under $1 is the moth, then $1, $100, $1k, $10k, $100k, and $1m+ ("won't stop").
-5. The PNG is drawn on a canvas (1200 px wide at 2x) from the same rows as the on-page receipt. You can download it, copy it, share it (on phones), or post it. Posting opens an X intent with the text `the till rang me up. $FRONT front.fun`. The image is put on the clipboard (or downloaded) so you can paste it into the post.
+- **hero**: the headline, the CA bar and the three buttons.
+- **the story**: the viewer question from Dec 18 (Japanese + English), the post's numbers, a link to the original post, and six Japanese replies with translations.
+- **decorate sorajiro**: tap any bulb to flip it, pick a colour set, pick a mode (steady, twinkle, chase, party), unplug him, or save the result as a PNG.
+- **lore**: a short FAQ.
+- **footer**: the disclaimer.
 
-`?w=<wallet>` in the URL rings that wallet up when the page loads.
+The snow is a small canvas, and the light strings are SVG drawn by `app.js`. Both pause when the tab is hidden and calm down when the visitor has reduced motion turned on.
 
-## Proxy (`api/`)
+## Files
 
-Plain Node 20, no dependencies. Railway env: `HELIUS_API_KEY`.
-
-- CORS allows only `https://front.fun`, `https://www.front.fun` and `http://localhost:*` / `http://127.0.0.1:*`. Browser requests from any other origin get a 403.
-- Limits: 10 requests per minute per IP and 240 per minute in total. Each wallet's result is cached for 30 s.
-- Redeploy: `cd api && railway up --detach` (the folder is linked to `front-fun-api`).
-
-## Local dev
-
-```sh
-cd docs && python -m http.server 5173
-```
-
-`localhost` is on the proxy's CORS list, so the local page uses the live proxy.
-
-## Fonts and art
-
-The art comes from the FRONT brand pack. The fonts are Bungee, Barlow and Azeret Mono, all under the SIL OFL (licences in `docs/assets/fonts/`). Azeret Mono is subset without contextual alternates so that `9x3` in an address doesn't render as `9×3`.
+- `docs/index.html`, `docs/styles.css`, `docs/app.js`, `docs/config.js`
+- `docs/assets/img/`: the character renders (webp, plus png fallback for the hero), `og.jpg` (the 1200x630 share card), and `bulbs.json` (where each bulb sits on the unlit render, for the toy)
+- `docs/assets/icons/`: favicons and app icons, made from the pfp render
+- `docs/assets/fonts/`: Zen Maru Gothic (subset to the characters on the page), Instrument Serif italic and Azeret Mono, all self-hosted, with their OFL licences. If you add new Japanese text, re-subset Zen Maru Gothic or the new characters will fall back to a system font.
