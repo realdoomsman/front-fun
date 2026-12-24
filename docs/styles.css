@@ -266,12 +266,18 @@ p { text-wrap: pretty; }
 .reply::after { content: ""; position: absolute; top: 16px; right: 16px; width: 9px; height: 9px; border-radius: 50%; background: var(--bulb); box-shadow: 0 0 12px 3px color-mix(in srgb, var(--bulb) 60%, transparent); }
 .reply:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .reply:hover::before { opacity: 1; }
+.reply { display: flex; flex-direction: column; }
 .reply--wide { grid-column: span 2; }
+.reply--three { grid-column: span 3; }
+.reply__by { display: flex; align-items: baseline; gap: 10px; margin: auto 0 0; padding-top: 18px; font: 500 12px/1 var(--mono); letter-spacing: .04em; color: var(--faint); }
+.reply__by a { color: var(--gold); text-decoration: none; }
+.reply__by a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; } /* whole card opens the reply */
+.reply:hover .reply__by a { text-decoration: underline; text-underline-offset: 3px; }
+.reply__likes::before { content: "· "; }
 .reply__jp { position: relative; margin: 0 12px 14px 0; font-weight: 900; font-size: clamp(19px, 1.6vw, 22px); line-height: 1.5; letter-spacing: 0; }
 .reply--wide .reply__jp { font-size: clamp(19px, 1.7vw, 22px); line-height: 1.6; }
 .reply__en { position: relative; margin: 0; font: italic 400 19px/1.35 var(--serif); color: var(--muted); }
 .replies__note { margin: 18px 0 0; font: 500 12px/1.6 var(--mono); letter-spacing: .06em; color: var(--faint); }
-.replies__note [lang="ja"] { font-family: var(--display); letter-spacing: 0; color: var(--muted); }
 
 /* ---------- toy ---------- */
 .toy__wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: clamp(20px, 3vw, 40px); align-items: center; }
@@ -353,7 +359,8 @@ p { text-wrap: pretty; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {
-  .replies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .replies { grid-template-columns: 1fr; }
+  .reply--wide, .reply--three { grid-column: auto; }
 }
 @media (max-width: 900px) {
   .top__nav { display: none; }
@@ -389,7 +396,7 @@ p { text-wrap: pretty; }
   .hero__cap [lang="ja"] { font-size: 18px; }
   .hero__cap span:last-child { font-size: 14px; }
   .replies { grid-template-columns: 1fr; gap: 12px; }
-  .reply--wide { grid-column: auto; }
+  .reply--wide, .reply--three { grid-column: auto; }
   .scene { aspect-ratio: 4 / 3; border-radius: 20px; }
   .scene figcaption { flex-direction: column; gap: 2px; padding-top: 36px; }
   .stat + .stat { padding-left: 14px; }
