@@ -270,7 +270,8 @@ p { text-wrap: pretty; }
 .reply__jp { position: relative; margin: 0 12px 14px 0; font-weight: 900; font-size: clamp(19px, 1.6vw, 22px); line-height: 1.5; letter-spacing: 0; }
 .reply--wide .reply__jp { font-size: clamp(19px, 1.7vw, 22px); line-height: 1.6; }
 .reply__en { position: relative; margin: 0; font: italic 400 19px/1.35 var(--serif); color: var(--muted); }
-.replies__note { margin: 18px 0 0; font: 500 12px/1 var(--mono); letter-spacing: .06em; color: var(--faint); }
+.replies__note { margin: 18px 0 0; font: 500 12px/1.6 var(--mono); letter-spacing: .06em; color: var(--faint); }
+.replies__note [lang="ja"] { font-family: var(--display); letter-spacing: 0; color: var(--muted); }
 
 /* ---------- toy ---------- */
 .toy__wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: clamp(20px, 3vw, 40px); align-items: center; }
