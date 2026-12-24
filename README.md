@@ -18,14 +18,14 @@ window.FRONT_CONFIG = {
 ```
 
 - **`FRONT_MINT`**: while it's empty the site shows `CA: soon` and the pump.fun button is greyed out. Once you paste the mint, the CA bar gets a working copy button, the pump.fun and DexScreener buttons turn on, and wallets holding $FRONT get a `$FRONT HOLDER` line on their receipt (and the happy till art).
-- **`X_HANDLE`**: every X link and every `@handle` on the page comes from this value.
+- **`X_HANDLE`**: every X link and every `@handle` on the page comes from this value. While it is empty or still the placeholder `FRONT_HANDLE`, the X buttons read "x · soon" and link nowhere.
 
 Edit the file on GitHub (pencil icon) or locally, then commit to `main`. Pages redeploys in about a minute.
 
 ## The receipt
 
 1. The browser calls `GET {API_URL}/v1/holdings?owner=<wallet>` (plus `&pin=<FRONT_MINT>` once the mint is set).
-2. The proxy calls Helius DAS `getAssetsByOwner` (fungible tokens + native SOL, up to 3,000 assets) and prices tokens with Jupiter price v3. If Jupiter has no price, it falls back to Helius `price_info`. Jupiter prices on pools with under $1k liquidity are ignored.
+2. The proxy calls Helius DAS `getAssetsByOwner` (fungible tokens + native SOL, up to 3,000 assets; wallets past that get a "PARTIAL" line on the receipt) and prices tokens with Jupiter price v3. If Jupiter has no price, it falls back to Helius `price_info`. Jupiter prices on pools with under $1k liquidity are ignored.
 3. The site sorts the lines by USD and prints the top 12. Lines over $1 past that become `…and N more`. Anything under $1 is summed as `crumbs under $1`.
 4. The art depends on the total: under $1 is the moth, then $1, $100, $1k, $10k, $100k, and $1m+ ("won't stop").
 5. The PNG is drawn on a canvas (1200 px wide at 2x) from the same rows as the on-page receipt. You can download it, copy it, share it (on phones), or post it. Posting opens an X intent with the text `the till rang me up. $FRONT front.fun`. The image is put on the clipboard (or downloaded) so you can paste it into the post.

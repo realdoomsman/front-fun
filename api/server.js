@@ -166,6 +166,7 @@ async function holdings(owner, pin) {
     dust,
     unpricedCount,
     assetCount: items.length,
+    truncated: items.length >= MAX_PAGES * 1000,
     fetchedAt: new Date().toISOString(),
   };
 }

@@ -3,7 +3,9 @@
 
   const CFG = window.FRONT_CONFIG || {};
   const MINT = (CFG.FRONT_MINT || "").trim();
-  const HANDLE = (CFG.X_HANDLE || "").replace(/^@/, "").trim();
+  const RAW_HANDLE = (CFG.X_HANDLE || "").replace(/^@/, "").trim();
+  // The placeholder must never link to a real (stranger's) account.
+  const HANDLE = RAW_HANDLE === "FRONT_HANDLE" ? "" : RAW_HANDLE;
   const API = (CFG.API_URL || "").replace(/\/+$/, "");
   const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
   const ADDRESS_IN_TEXT = /[1-9A-HJ-NP-Za-km-z]{32,44}/g;
@@ -211,6 +213,10 @@
     rows.push({ t: "kv", l: "SUBTOTAL", r: usd(subtotal), cls: "r-bold" });
     if (dustCount > 0) rows.push({ t: "kv", l: `CRUMBS UNDER $1 (${dustCount.toLocaleString("en-US")})`, r: usd(dustUsd), cls: "r-s r-muted" });
     if (data.unpricedCount > 0) rows.push({ t: "kv", l: `NO PRICE (${data.unpricedCount.toLocaleString("en-US")})`, r: "--", cls: "r-s r-muted" });
+    if (data.truncated) {
+      rows.push({ t: "center", text: `PARTIAL: FIRST ${data.assetCount.toLocaleString("en-US")} ASSETS ONLY.`, cls: "r-s r-bold" });
+      rows.push({ t: "center", text: "too many items for one receipt. real total is higher.", cls: "r-xs r-muted" });
+    }
     rows.push({ t: "kv", l: "TAX", r: "0.00", cls: "r-s" });
     rows.push({ t: "total", l: "TOTAL", r: "$" + usd(total) });
     rows.push({ t: "rule", dbl: true });
@@ -758,12 +764,15 @@
   /* ---------------- wire up ---------------- */
 
   function applyConfig() {
-    const xUrl = HANDLE ? `https://x.com/${HANDLE}` : null;
     document.querySelectorAll("[data-x-link]").forEach((a) => {
-      if (xUrl) a.href = xUrl;
-      else a.hidden = true;
+      if (!HANDLE) return; // stays as the disabled "x · soon" from the markup
+      a.href = `https://x.com/${HANDLE}`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.removeAttribute("aria-disabled");
+      a.classList.remove("is-off");
     });
-    document.querySelectorAll("[data-x-handle]").forEach((s) => (s.textContent = "@" + HANDLE));
+    if (HANDLE) document.querySelectorAll("[data-x-handle]").forEach((s) => (s.textContent = "@" + HANDLE));
     document.querySelectorAll("[data-ca-value]").forEach((c) => (c.textContent = MINT || "soon"));
     document.querySelectorAll("[data-ca-copy]").forEach((b) => {
       b.disabled = !MINT;
