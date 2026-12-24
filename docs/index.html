@@ -1,1 +1,173 @@
-<!doctype html><title>front.</title><p>ringing it up.</p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>front. stop fronting.</title>
+  <meta name="description" content="$FRONT. the till doesn't care what you say. paste a solana wallet and he rings up what's actually in it. receipts or it didn't happen.">
+  <meta name="theme-color" content="#0D1410">
+  <link rel="canonical" href="https://front.fun/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="front.fun">
+  <meta property="og:url" content="https://front.fun/">
+  <meta property="og:title" content="front. stop fronting.">
+  <meta property="og:description" content="the till rings up what your wallet actually holds. receipts or it didn't happen.">
+  <meta property="og:image" content="https://front.fun/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="FRONT. the till, a mint-green cash register with a visor, under a red and cream awning.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="front. stop fronting.">
+  <meta name="twitter:description" content="the till rings up what your wallet actually holds. receipts or it didn't happen.">
+  <meta name="twitter:image" content="https://front.fun/assets/og.png">
+
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="48x48">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+
+  <link rel="preload" href="assets/fonts/bungee-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/azeretmono-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/barlow-medium.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preconnect" href="https://front-fun-api-production.up.railway.app" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="awning" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="front.fun home"><img src="assets/wordmark-inverse.svg" alt="FRONT" width="132" height="44"></a>
+    <nav class="topnav" aria-label="main">
+      <a href="#ring">ring it up</a>
+      <a href="#till">the till</a>
+      <a class="btn btn-sm btn-paper" data-x-link href="#" target="_blank" rel="noopener">x</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero wall">
+      <div class="hero-copy">
+        <p class="kicker"><span>$FRONT</span> <span class="dot" aria-hidden="true"></span> open 24 hours</p>
+        <h1><span>stop</span> <span class="hl">fronting.</span></h1>
+        <p class="sub">the till doesn't care what you say. paste a wallet and he rings up what's actually in it.</p>
+
+        <div class="ca" data-ca>
+          <span class="ca-label">CA</span>
+          <code class="ca-value" data-ca-value>soon</code>
+          <button class="ca-copy" type="button" data-ca-copy disabled>copy</button>
+        </div>
+
+        <div class="cta">
+          <a class="btn btn-accent" href="#ring">ring it up</a>
+          <a class="btn btn-paper is-off" data-pump-link aria-disabled="true">pump.fun · soon</a>
+          <a class="btn btn-ghost" data-dex-link href="#" target="_blank" rel="noopener" hidden>dexscreener</a>
+          <a class="btn btn-ghost" data-x-link href="#" target="_blank" rel="noopener"><span data-x-handle>@FRONT_HANDLE</span></a>
+        </div>
+      </div>
+
+      <figure class="hero-till">
+        <img src="assets/char/idle.png" width="720" height="720" alt="the till: a mint-green 1950s cash register wearing a green visor, pencil behind his ear, a short receipt in his mouth." fetchpriority="high">
+      </figure>
+    </section>
+
+    <section id="ring" class="counter" aria-labelledby="ring-title">
+      <div class="counter-inner">
+        <div class="counter-head">
+          <h2 id="ring-title">ring it up.</h2>
+          <p>what're you having. paste any solana wallet, or connect yours. the till reads the chain and prints what's there. no edits, no crops.</p>
+        </div>
+
+        <form class="ring-form" id="ring-form" novalidate>
+          <label class="field-label" for="addr">wallet address</label>
+          <div class="field">
+            <input id="addr" name="addr" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="paste a solana wallet" aria-describedby="form-msg">
+            <button class="btn btn-accent" type="submit" id="ring-btn">ring it up</button>
+          </div>
+          <div class="form-foot">
+            <button class="linkish" type="button" id="phantom-btn">connect phantom</button>
+            <span class="sep" aria-hidden="true">/</span>
+            <button class="linkish" type="button" id="sample-btn">try a busy one</button>
+            <p class="form-msg" id="form-msg" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+
+        <div class="register" id="register">
+          <div class="till-stage">
+            <img class="till-art" id="till-art" src="assets/char/idle.png" width="720" height="720" alt="the till, waiting.">
+            <p class="speech" id="till-say">paste a wallet. i'll ring it up.</p>
+          </div>
+
+          <div class="printer">
+            <div class="slot" aria-hidden="true"><span></span></div>
+            <div class="feed" id="feed">
+              <article class="receipt" id="receipt" aria-live="polite" aria-label="receipt">
+                <div class="r-rows" id="receipt-rows"></div>
+              </article>
+            </div>
+          </div>
+          <div class="receipt-actions" id="actions" hidden>
+            <button class="btn btn-accent" type="button" id="post-btn">post receipt</button>
+            <button class="btn btn-paper" type="button" id="dl-btn">download png</button>
+            <button class="btn btn-paper" type="button" id="copy-btn" hidden>copy image</button>
+            <button class="btn btn-paper" type="button" id="share-btn" hidden>share</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="till" class="lore" aria-labelledby="lore-title">
+      <div class="lore-grid">
+        <div class="lore-copy">
+          <p class="kicker">the lore</p>
+          <h2 id="lore-title">the till doesn't lie.</h2>
+          <p>the trenches are full of cropped screenshots. up 40x, trust me. a pnl card from a wallet nobody gets to see.</p>
+          <p>the till works the counter. 1950s enamel, green visor, pencil behind the ear. he doesn't smile and he doesn't care what you say. he reads the chain and prints the receipt.</p>
+          <p>bigger bag, longer receipt. empty wallet, the drawer opens and a moth flies out. that's his whole opinion.</p>
+        </div>
+
+        <aside class="house-rules" aria-label="house rules">
+          <h3>house rules</h3>
+          <ol>
+            <li><span>receipts or it didn't happen.</span></li>
+            <li><span>the till doesn't lie.</span></li>
+            <li><span>no edits. no crops.</span></li>
+            <li><span>no refunds on fronting.</span></li>
+            <li><span>stop fronting.</span></li>
+          </ol>
+        </aside>
+      </div>
+
+      <div class="sizes">
+        <h3>receipt length, by bag</h3>
+        <ol class="size-board" id="size-board"></ol>
+      </div>
+
+      <div class="coin">
+        <div>
+          <h3>$FRONT</h3>
+          <p>the till's coin. a memecoin on pump.fun. no roadmap, no promises, nothing to redeem. holders get their own line on the receipt.</p>
+        </div>
+        <div class="ca ca-dark" data-ca>
+          <span class="ca-label">CA</span>
+          <code class="ca-value" data-ca-value>soon</code>
+          <button class="ca-copy" type="button" data-ca-copy disabled>copy</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <img src="assets/wordmark-inverse.svg" alt="FRONT" width="120" height="40" loading="lazy">
+    <p class="foot-line">the till doesn't lie. he also doesn't give advice.</p>
+    <p class="fine">$FRONT is a memecoin with no intrinsic value or expectation of return. receipts show what a wallet holds at time of print, priced by helius and jupiter. not financial advice.</p>
+    <nav class="foot-links" aria-label="footer">
+      <a data-x-link href="#" target="_blank" rel="noopener"><span data-x-handle>@FRONT_HANDLE</span></a>
+      <a data-pump-link aria-disabled="true">pump.fun</a>
+      <a href="https://github.com/realdoomsman/front-fun" target="_blank" rel="noopener">source</a>
+    </nav>
+  </footer>
+</body>
+</html>
