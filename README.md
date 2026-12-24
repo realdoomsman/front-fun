@@ -36,3 +36,5 @@ The snow is a small canvas, and the light strings are SVG drawn by `app.js`. Bot
 - `docs/assets/img/`: the character renders (webp, plus png fallback for the hero), `og.jpg` (the 1200x630 share card), and `bulbs.json` (where each bulb sits on the unlit render, for the toy)
 - `docs/assets/icons/`: favicons and app icons, made from the pfp render
 - `docs/assets/fonts/`: Zen Maru Gothic (subset to the characters on the page), Instrument Serif italic and Azeret Mono, all self-hosted, with their OFL licences. If you add new Japanese text, re-subset Zen Maru Gothic or the new characters will fall back to a system font.
+
+The two helper scripts live outside the repo, in `C:\tech\sorajiro\_build\`: `fonts.py` re-subsets the fonts from the text in `index.html` and `app.js`, and `images.py` rebuilds every image in `docs/assets/img` and `docs/assets/icons` from the renders in `C:\tech\sorajiro\art\`.
